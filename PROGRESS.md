@@ -13,9 +13,8 @@ Last updated: 2026-12-06
 
 ## Pipeline layout
 
-- `notebooks/` — the taught notebook pipeline (Phases 1–3). Canonical for the academic report narrative. Known issue: the gap-
-  imputation in `02_build_clean_data.ipynb` writes NaN instead of interpolated values (marked `is_imputed=True` but empty);
-  downstream treats them as missing so results are unaffected, but the "filled" claim is false.
+- `notebooks/` — the taught notebook pipeline (Phases 1–3). Canonical for the academic report narrative. Gap imputation was
+  fixed on 2026-12-06: the 45 flagged rows now contain linear interpolations (previously they were written as NaN).
 - `.verification/` — script pipeline (`run_pipeline.py` + `scripts/`) that rebuilds `data/processed` and `prices.sqlite`
   with the Aug-2015 WFP supplement and official GSS reference checks, then trains forecasts and alerts. Dashboard:
   `.verification/app/streamlit_app.py` (`streamlit run .verification/app/streamlit_app.py`). Its outputs are gitignored;
@@ -23,6 +22,12 @@ Last updated: 2026-12-06
   `scripts/build_alerts.py`. Tests: `pytest .verification/tests`.
 - The two pipelines produce different series counts and splits by design; use `.verification/` results for the dashboard
   and the notebooks for the report narrative. Do not mix their CSVs.
+
+## Credits
+
+- `.verification/` pipeline, dashboard and tests were contributed by **juju1240** on the `project-setup` branch —
+  including the Aug-2015 WFP supplement, official GSS inflation verification, per-series forecast splits and the
+  tested Streamlit app. Merged into `main` on 2026-12-06 after cleanup (broken `app.py` and committed artifacts removed).
 
 ## Decisions already made
 
