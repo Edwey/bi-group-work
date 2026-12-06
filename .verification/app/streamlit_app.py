@@ -1,0 +1,245 @@
+"""Read-only dashboard for the Ghana Food Price & Inflation Intelligence System."""
+
+import logging
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+import streamlit as st
+
+DATABASE = Path(__file__).resolve().parents[1] / "data" / "processed" / "prices.sqlite"
+PAGES = ("Overview", "Trends", "Market Comparison", "Forecast", "Alerts", "Inflation Link")
+COLORS = ["#087f5b", "#b55616", "#3161a3", "#90509b", "#947016", "#256d79", "#ad3e51"]
+MARKET_ORDER = ["Accra", "Bolgatanga", "Kumasi", "Sekondi/Takoradi", "Techiman", "Wa"]
+MODEL_NAMES = {"naive": "Naïve baseline", "sarima": "SARIMA", "random_forest": "Random Forest"}
+
+st.set_page_config(page_title="Ghana Food Price & Inflation Intelligence System", page_icon="🌾", layout="wide")
+st.markdown(
+    """
+    <style>
+      .block-container {max-width: 82rem; padding-top: 2.25rem; padding-bottom: 3rem;}
+      [data-testid="stMetric"] {background: rgba(8,127,91,.08); border: 1px solid rgba(8,127,91,.2);
+        border-radius: 12px; padding: .9rem 1rem;}
+      [data-testid="stSidebar"] {border-right: 1px solid rgba(8,127,91,.18);}
+      @media(max-width: 640px) {.block-container {padding-top: 3.5rem;}}
+    </style>
+    """, unsafe_allow_html=True,
+)
+
+
+@st.cache_data(show_spinner=False)
+def load_tables(path, modified):
+    with closing(sqlite3.connect(Path(path).as_uri() + "?mode=ro", uri=True)) as db:
+        return {
+            table: pd.read_sql_query(f"SELECT * FROM {table}", db)
+            for table in ("historical_trends", "seasonality", "volatility", "market_comparison",
+                          "forecast_runs", "forecasts", "model_metrics", "alert_details",
+                          "inflation_comparison", "inflation_correlations", "data_quality_report")
+        }
+
+
+def chart(figure, key):
+    figure.update_layout(margin={"l": 12, "r": 12, "t": 35, "b": 20},
+                         legend={"orientation": "h", "y": -0.23})
+    st.plotly_chart(figure, width="stretch", key=key, config={"displaylogo": False})
+
+
+def display_table(frame, key, label="Download CSV"):
+    st.dataframe(frame, hide_index=True, width="stretch")
+    st.download_button(label, frame.to_csv(index=False).encode("utf-8"), f"{key}.csv", "text/csv", key=key)
+
+
+def range_filter(min_date, max_date):
+    dates = st.sidebar.date_input("Date range", (min_date, max_date), min_value=min_date, max_value=max_date)
+    if len(dates) != 2:
+        st.info("Select a start and end date to update the results.")
+        st.stop()
+    return tuple(pd.Timestamp(date).strftime("%Y-%m-%d") for date in dates)
+
+
+def scope(frame, markets, commodities, dates):
+    return frame.loc[
+        frame["market"].isin(markets)
+        & frame["commodity_group"].isin(commodities)
+        & frame["date"].between(*dates)
+    ].copy()
+
+
+def overview(rows, alerts, quality):
+    observed = rows.loc[rows["value_status"].eq("observed")]
+    a, b, c = st.columns(3)
+    a.metric("Markets reporting", observed["market"].nunique())
+    b.metric("Observed prices", len(observed))
+    c.metric("Flagged price movements", len(alerts.drop_duplicates(["series_id", "date"])))
+    st.subheader("Latest available prices")
+    latest = observed.sort_values("date").drop_duplicates("series_id", keep="last")
+    display_table(latest[["market", "commodity_group", "date", "price_per_kg_ghs", "source_id"]],
+                  "latest-prices", "Download latest prices")
+    st.subheader("Data coverage")
+    selected = quality.loc[quality["series_id"].isin(rows["series_id"])].copy()
+    selected["completeness_pct"] = selected["completeness"] * 100
+    st.caption("Coverage is measured over the full history of each selected series.")
+    display_table(selected[["market", "commodity_group", "observed_months", "missing_months", "completeness_pct",
+                            "eligibility_reason"]], "data-coverage", "Download coverage report")
+
+
+def trends(rows):
+    st.subheader("Historical price trends")
+    indicator = st.radio("Measure", ("Price (GHS/kg)", "Month-on-month change (%)", "Year-on-year change (%)"),
+                         horizontal=True)
+    metric = dict(zip(("Price (GHS/kg)", "Month-on-month change (%)", "Year-on-year change (%)"),
+                      ("price_per_kg_ghs", "mom_pct", "yoy_pct")))[indicator]
+    ordered = rows.sort_values("date").assign(series=rows["market"] + " · " + rows["commodity_group"])
+    chart(px.line(ordered, x="date", y=metric, color="series", color_discrete_sequence=COLORS,
+                  labels={"date": "Month", metric: indicator, "series": "Series"}), "price-trends")
+    st.caption("Gaps show unavailable observations or missing calendar comparisons.")
+    st.subheader("Seasonality and volatility")
+    stats = rows.assign(calendar_month=pd.to_datetime(rows["date"]).dt.month)
+    seasonal = stats.groupby(["market", "commodity_group", "calendar_month"], as_index=False).agg(
+        median_price_ghs_per_kg=("price_per_kg_ghs", "median"),
+        median_change_pct=("mom_pct", "median"), contributing_changes=("mom_pct", "count"),
+    )
+    volatility = rows.groupby(["market", "commodity_group"], as_index=False).agg(
+        monthly_change_std_pct=("mom_pct", "std"), contributing_changes=("mom_pct", "count"),
+    )
+    display_table(seasonal, "seasonality", "Download seasonality")
+    display_table(volatility, "volatility", "Download volatility")
+    st.download_button("Download historical series", rows.to_csv(index=False), "historical-series.csv", "text/csv")
+
+
+def market_comparison(rows):
+    st.subheader("Compare market prices")
+    available = rows.loc[rows["value_status"].eq("observed")]
+    if available.empty:
+        st.info("There are no observed prices in this selection.")
+        return
+    commodity = st.selectbox("Comparison commodity", sorted(available["commodity_group"].unique()))
+    available = available.loc[available["commodity_group"].eq(commodity)]
+    month = st.selectbox("Comparison month", sorted(available["date"].unique(), reverse=True))
+    matched = available.loc[available["date"].eq(month)].sort_values("price_per_kg_ghs")
+    st.caption(f"{len(matched)} selected markets reporting · Wholesale, GHS/kg")
+    chart(px.bar(matched, x="market", y="price_per_kg_ghs", color_discrete_sequence=[COLORS[0]],
+                 labels={"market": "Market", "price_per_kg_ghs": "GHS/kg"}), "market-prices")
+    display_table(matched[["market", "date", "commodity_group", "price_per_kg_ghs", "source_id"]],
+                  "market-comparison", "Download comparison")
+
+
+def forecast(rows, runs, predictions, metrics):
+    st.subheader("Historical price forecasts")
+    st.caption("Projections start after each series' last observation. Accuracy comes from the separate held-out test.")
+    eligible = runs.loc[runs["phase"].eq("historical_forecast") & runs["series_id"].isin(rows["series_id"])]
+    choices = rows.loc[rows["series_id"].isin(eligible["series_id"]), ["series_id", "market", "commodity_group"]]
+    labels = {row.series_id: f"{row.market} · {row.commodity_group}" for row in choices.drop_duplicates().itertuples()}
+    if not labels:
+        st.info("There are no trained rice or yam models for this selection.")
+        return
+    chosen = st.selectbox("Forecast series", sorted(labels, key=labels.get), format_func=labels.get)
+    history = rows.loc[rows["series_id"].eq(chosen)].sort_values("date").tail(24)
+    future = predictions.merge(eligible.loc[eligible["series_id"].eq(chosen)], on="run_id")
+    figure = go.Figure()
+    figure.add_scatter(x=history["date"], y=history["price_per_kg_ghs"], name="Observed", line={"color": COLORS[0]})
+    for color, (model, forecast_rows) in zip(COLORS[1:], future.groupby("model")):
+        forecast_rows = forecast_rows.sort_values("target_month")
+        error = None
+        if forecast_rows["upper_bound"].notna().all():
+            error = {"type": "data", "symmetric": False,
+                     "array": forecast_rows["upper_bound"] - forecast_rows["prediction"],
+                     "arrayminus": forecast_rows["prediction"] - forecast_rows["lower_bound"]}
+        figure.add_scatter(x=forecast_rows["target_month"], y=forecast_rows["prediction"],
+                           name=MODEL_NAMES[model], mode="lines+markers", error_y=error,
+                           line={"color": color, "dash": "dash"})
+    figure.update_layout(xaxis_title="Month", yaxis_title="GHS/kg")
+    chart(figure, "forecast-plot")
+    display_table(future[["model", "forecast_origin", "target_month", "horizon", "prediction",
+                          "lower_bound", "upper_bound"]], "forecasts", "Download forecasts")
+    st.subheader("Held-out test accuracy")
+    accuracy = metrics.merge(runs.loc[runs["series_id"].eq(chosen)], on="run_id")
+    display_table(accuracy[["model", "training_cutoff", "horizon", "target_count", "mae", "rmse", "mape"]],
+                  "forecast-accuracy", "Download test metrics")
+
+
+def alerts_page(alerts):
+    st.subheader("Historical alerts")
+    methods = st.multiselect("Alert methods", ["rolling_z_score", "isolation_forest"],
+                             default=["rolling_z_score", "isolation_forest"])
+    alerts = alerts.loc[alerts["method"].isin(methods)].sort_values("date", ascending=False)
+    if alerts.empty:
+        st.info("There are no alerts in this selection.")
+    st.caption("Both methods can flag the same month. A flag identifies a price movement for review.")
+    display_table(alerts[["date", "market", "commodity_group", "change_pct", "severity", "method", "explanation"]],
+                  "alerts", "Download alerts")
+
+
+def inflation_page(inflation, correlations, dates):
+    st.subheader("Food prices and inflation")
+    st.caption("The fixed basket uses rice and yam from four markets. Base year 2008 = 100.")
+    measure = st.radio("Change period", ("Year-on-year", "Month-on-month"), horizontal=True)
+    period = "yoy" if measure == "Year-on-year" else "mom"
+    basis = st.radio("Inflation basis", ("Verified GSS only", "Workbook or official supplement"), horizontal=True)
+    verified = basis == "Verified GSS only"
+    food = f"gss_food_inflation_{period}_pct"
+    field = f"{food}_verified_value_pct" if verified else food
+    rows = inflation.loc[inflation["date"].between(*dates)].sort_values("date")
+    figure = go.Figure()
+    figure.add_scatter(x=rows["date"], y=rows[f"{period}_pct"], name="Fixed basket", line={"color": COLORS[0]})
+    figure.add_scatter(x=rows["date"], y=rows[field], name=basis,
+                       mode="markers" if verified else "lines", line={"color": COLORS[1]})
+    figure.update_layout(xaxis_title="Month", yaxis_title="Change (%)")
+    chart(figure, "inflation-link")
+    st.subheader("Full-history lag comparisons")
+    summary = correlations.loc[
+        correlations["measure"].eq(period)
+        & correlations["inflation_basis"].eq("verified" if verified else "workbook_or_supplement")
+    ]
+    st.caption("Pearson correlations use paired calendar months. At least three pairs are required.")
+    display_table(summary, "inflation-correlations", "Download lag comparisons")
+    st.download_button("Download plotted data", rows.to_csv(index=False), "inflation-comparison.csv", "text/csv")
+
+
+def main():
+    st.title("Ghana Food Price & Inflation Intelligence System")
+    if not DATABASE.is_file():
+        st.error("The project database is missing. Follow the build commands in the README.")
+        return
+    try:
+        tables = load_tables(str(DATABASE), DATABASE.stat().st_mtime_ns)
+    except (OSError, sqlite3.Error, pd.errors.DatabaseError):
+        logging.getLogger(__name__).exception("Could not read dashboard results")
+        st.error("The dashboard could not read the saved results. Check the database and build steps in the README.")
+        return
+    prices = tables["historical_trends"]
+    first = pd.Timestamp(prices["date"].min()).date()
+    latest = pd.Timestamp(prices.loc[prices["value_status"].eq("observed"), "date"].max()).date()
+    st.caption(f"Historical prototype · Last observed prices {latest:%B %Y} · Ghanaian wholesale markets")
+    st.sidebar.header("Explore")
+    page = st.sidebar.radio("Page", PAGES)
+    dates = range_filter(first, latest)
+    if page == "Inflation Link":
+        inflation_page(tables["inflation_comparison"], tables["inflation_correlations"], dates)
+        return
+
+    markets = st.sidebar.multiselect("Markets", MARKET_ORDER, default=MARKET_ORDER)
+    options = sorted(prices["commodity_group"].unique())
+    commodities = st.sidebar.multiselect("Commodities", options, default=options if page != "Trends" else ["Rice"])
+    rows = scope(prices, markets, commodities, dates)
+    alerts = scope(tables["alert_details"], markets, commodities, dates)
+    if rows.empty:
+        st.info("There are no prices for this selection. Change the filters to continue.")
+        return
+    if page == "Overview":
+        overview(rows, alerts, tables["data_quality_report"])
+    elif page == "Trends":
+        trends(rows)
+    elif page == "Market Comparison":
+        market_comparison(rows)
+    elif page == "Forecast":
+        forecast(rows, tables["forecast_runs"], tables["forecasts"], tables["model_metrics"])
+    else:
+        alerts_page(alerts)
+
+
+if __name__ == "__main__":
+    main()

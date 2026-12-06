@@ -1,0 +1,17 @@
+measure,inflation_basis,food_inflation_months_later,paired_months,pearson_r
+mom,verified,0,0,
+mom,verified,1,1,
+mom,verified,2,1,
+mom,verified,3,1,
+mom,workbook_or_supplement,0,144,0.2502526191061168
+mom,workbook_or_supplement,1,143,0.1408605301638666
+mom,workbook_or_supplement,2,142,0.09752501907166625
+mom,workbook_or_supplement,3,141,-0.05791542810028077
+yoy,verified,0,6,0.43947775710213405
+yoy,verified,1,6,0.2922049321773441
+yoy,verified,2,5,0.3041295837501567
+yoy,verified,3,5,0.6096379743575474
+yoy,workbook_or_supplement,0,127,0.20078881234001839
+yoy,workbook_or_supplement,1,126,0.16631228453826752
+yoy,workbook_or_supplement,2,125,0.1939251443335042
+yoy,workbook_or_supplement,3,124,0.24556895005138618

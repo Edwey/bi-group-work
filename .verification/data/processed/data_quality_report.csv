@@ -1,0 +1,43 @@
+series_id,market,commodity_group,first_observed_month,last_observed_month,calendar_months,observed_months,missing_months,longest_gap_months,completeness,workbook_observed_months,workbook_completeness,supplemental_months,passes_coverage_screen,eligibility_reason
+accra-beans-ghs-kg-wholesale,Accra,Beans,2020-02-01,2023-07-01,42,33,9,3,0.7857142857142857,33,0.7857142857142857,0,False,"Fewer than 36 observed months, Completeness below 80%"
+accra-gari-ghs-kg-wholesale,Accra,Gari,2019-08-01,2023-07-01,48,42,6,5,0.875,42,0.875,0,True,Passes initial coverage screen
+accra-meat-ghs-kg-wholesale,Accra,Meat,2019-08-01,2023-07-01,48,47,1,1,0.9791666666666666,47,0.9791666666666666,0,True,Passes initial coverage screen
+accra-plantain-ghs-kg-wholesale,Accra,Plantain,2008-01-01,2023-07-01,187,174,13,2,0.93048128342246,174,0.93048128342246,0,True,Passes initial coverage screen
+accra-rice-ghs-kg-wholesale,Accra,Rice,2006-01-01,2023-07-01,211,207,4,1,0.981042654028436,206,0.976303317535545,1,True,Passes initial coverage screen
+accra-tomatoes-ghs-kg-wholesale,Accra,Tomatoes,2019-08-01,2023-07-01,48,47,1,1,0.9791666666666666,47,0.9791666666666666,0,True,Passes initial coverage screen
+accra-yam-ghs-kg-wholesale,Accra,Yam,2006-01-01,2023-07-01,211,208,3,2,0.985781990521327,208,0.985781990521327,0,True,Passes initial coverage screen
+bolgatanga-beans-ghs-kg-wholesale,Bolgatanga,Beans,2020-02-01,2023-07-01,42,23,19,5,0.5476190476190477,23,0.5476190476190477,0,False,"Fewer than 36 observed months, Completeness below 80%"
+bolgatanga-gari-ghs-kg-wholesale,Bolgatanga,Gari,2020-02-01,2023-07-01,42,28,14,4,0.6666666666666666,28,0.6666666666666666,0,False,"Fewer than 36 observed months, Completeness below 80%"
+bolgatanga-meat-ghs-kg-wholesale,Bolgatanga,Meat,2019-08-01,2023-07-01,48,31,17,9,0.6458333333333334,31,0.6458333333333334,0,False,"Fewer than 36 observed months, Completeness below 80%"
+bolgatanga-plantain-ghs-kg-wholesale,Bolgatanga,Plantain,2008-12-01,2023-07-01,176,139,37,11,0.7897727272727273,139,0.7897727272727273,0,False,Completeness below 80%
+bolgatanga-rice-ghs-kg-wholesale,Bolgatanga,Rice,2006-01-01,2023-07-01,211,202,9,1,0.957345971563981,201,0.95260663507109,1,True,Passes initial coverage screen
+bolgatanga-tomatoes-ghs-kg-wholesale,Bolgatanga,Tomatoes,2019-08-01,2023-06-01,47,21,26,23,0.44680851063829785,21,0.44680851063829785,0,False,"Fewer than 36 observed months, Completeness below 80%"
+bolgatanga-yam-ghs-kg-wholesale,Bolgatanga,Yam,2006-01-01,2023-06-01,210,157,53,24,0.7476190476190476,156,0.7428571428571429,1,False,Completeness below 80%
+kumasi-beans-ghs-kg-wholesale,Kumasi,Beans,2019-08-01,2023-07-01,48,37,11,5,0.7708333333333334,37,0.7708333333333334,0,False,Completeness below 80%
+kumasi-gari-ghs-kg-wholesale,Kumasi,Gari,2019-08-01,2023-07-01,48,45,3,2,0.9375,45,0.9375,0,True,Passes initial coverage screen
+kumasi-meat-ghs-kg-wholesale,Kumasi,Meat,2019-08-01,2023-07-01,48,45,3,2,0.9375,45,0.9375,0,True,Passes initial coverage screen
+kumasi-plantain-ghs-kg-wholesale,Kumasi,Plantain,2008-01-01,2023-07-01,187,169,18,5,0.9037433155080213,169,0.9037433155080213,0,True,Passes initial coverage screen
+kumasi-rice-ghs-kg-wholesale,Kumasi,Rice,2006-01-01,2023-07-01,211,205,6,2,0.9715639810426541,204,0.966824644549763,1,True,Passes initial coverage screen
+kumasi-tomatoes-ghs-kg-wholesale,Kumasi,Tomatoes,2019-08-01,2023-07-01,48,45,3,2,0.9375,45,0.9375,0,True,Passes initial coverage screen
+kumasi-yam-ghs-kg-wholesale,Kumasi,Yam,2006-01-01,2023-07-01,211,207,4,2,0.981042654028436,206,0.976303317535545,1,True,Passes initial coverage screen
+sekondi-takoradi-beans-ghs-kg-wholesale,Sekondi/Takoradi,Beans,2019-08-01,2023-03-01,44,29,15,4,0.6590909090909091,29,0.6590909090909091,0,False,"Fewer than 36 observed months, Completeness below 80%"
+sekondi-takoradi-gari-ghs-kg-wholesale,Sekondi/Takoradi,Gari,2019-08-01,2023-07-01,48,46,2,1,0.9583333333333334,46,0.9583333333333334,0,True,Passes initial coverage screen
+sekondi-takoradi-meat-ghs-kg-wholesale,Sekondi/Takoradi,Meat,2019-08-01,2023-07-01,48,41,7,3,0.8541666666666666,41,0.8541666666666666,0,True,Passes initial coverage screen
+sekondi-takoradi-plantain-ghs-kg-wholesale,Sekondi/Takoradi,Plantain,2008-01-01,2023-07-01,187,162,25,10,0.8663101604278075,161,0.8609625668449198,1,True,Passes initial coverage screen
+sekondi-takoradi-rice-ghs-kg-wholesale,Sekondi/Takoradi,Rice,2008-01-01,2023-07-01,187,160,27,10,0.8556149732620321,160,0.8556149732620321,0,True,Passes initial coverage screen
+sekondi-takoradi-tomatoes-ghs-kg-wholesale,Sekondi/Takoradi,Tomatoes,2019-08-01,2023-07-01,48,45,3,1,0.9375,45,0.9375,0,True,Passes initial coverage screen
+sekondi-takoradi-yam-ghs-kg-wholesale,Sekondi/Takoradi,Yam,2008-01-01,2023-07-01,187,162,25,10,0.8663101604278075,162,0.8663101604278075,0,True,Passes initial coverage screen
+techiman-beans-ghs-kg-wholesale,Techiman,Beans,2019-08-01,2023-05-01,46,21,25,8,0.45652173913043476,21,0.45652173913043476,0,False,"Fewer than 36 observed months, Completeness below 80%"
+techiman-gari-ghs-kg-wholesale,Techiman,Gari,2019-08-01,2023-07-01,48,48,0,0,1.0,48,1.0,0,True,Passes initial coverage screen
+techiman-meat-ghs-kg-wholesale,Techiman,Meat,2019-08-01,2023-07-01,48,48,0,0,1.0,48,1.0,0,True,Passes initial coverage screen
+techiman-plantain-ghs-kg-wholesale,Techiman,Plantain,2008-01-01,2023-07-01,187,175,12,3,0.9358288770053476,175,0.9358288770053476,0,True,Passes initial coverage screen
+techiman-rice-ghs-kg-wholesale,Techiman,Rice,2006-01-01,2023-07-01,211,209,2,1,0.990521327014218,208,0.985781990521327,1,True,Passes initial coverage screen
+techiman-tomatoes-ghs-kg-wholesale,Techiman,Tomatoes,2019-08-01,2023-07-01,48,47,1,1,0.9791666666666666,47,0.9791666666666666,0,True,Passes initial coverage screen
+techiman-yam-ghs-kg-wholesale,Techiman,Yam,2006-01-01,2023-07-01,211,209,2,1,0.990521327014218,208,0.985781990521327,1,True,Passes initial coverage screen
+wa-beans-ghs-kg-wholesale,Wa,Beans,2020-08-01,2022-09-01,26,3,23,23,0.11538461538461539,3,0.11538461538461539,0,False,"Fewer than 36 observed months, Completeness below 80%"
+wa-gari-ghs-kg-wholesale,Wa,Gari,2022-10-01,2023-07-01,10,5,5,3,0.5,5,0.5,0,False,"Fewer than 36 observed months, Completeness below 80%"
+wa-meat-ghs-kg-wholesale,Wa,Meat,2020-08-01,2023-07-01,36,10,26,24,0.2777777777777778,10,0.2777777777777778,0,False,"Fewer than 36 observed months, Completeness below 80%"
+wa-plantain-ghs-kg-wholesale,Wa,Plantain,2009-04-01,2023-07-01,172,95,77,66,0.5523255813953488,95,0.5523255813953488,0,False,Completeness below 80%
+wa-rice-ghs-kg-wholesale,Wa,Rice,2006-01-01,2023-07-01,211,161,50,31,0.7630331753554502,160,0.7582938388625592,1,False,Completeness below 80%
+wa-tomatoes-ghs-kg-wholesale,Wa,Tomatoes,2022-09-01,2023-07-01,11,9,2,2,0.8181818181818182,9,0.8181818181818182,0,False,Fewer than 36 observed months
+wa-yam-ghs-kg-wholesale,Wa,Yam,2006-01-01,2023-07-01,211,152,59,48,0.7203791469194313,151,0.7156398104265402,1,False,Completeness below 80%
