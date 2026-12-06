@@ -1,9 +1,0 @@
-market,commodity_group,base_price_ghs_per_kg,index_version,base_period,weight
-Accra,Rice,1.0369916666666665,rice-yam-four-markets-v1,2008,0.125
-Accra,Yam,0.41786000000000006,rice-yam-four-markets-v1,2008,0.125
-Kumasi,Rice,0.9778500000000001,rice-yam-four-markets-v1,2008,0.125
-Kumasi,Yam,0.37340666666666666,rice-yam-four-markets-v1,2008,0.125
-Sekondi/Takoradi,Rice,0.9932666666666666,rice-yam-four-markets-v1,2008,0.125
-Sekondi/Takoradi,Yam,0.5546400000000001,rice-yam-four-markets-v1,2008,0.125
-Techiman,Rice,1.0040083333333332,rice-yam-four-markets-v1,2008,0.125
-Techiman,Yam,0.35395,rice-yam-four-markets-v1,2008,0.125

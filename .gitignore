@@ -8,3 +8,6 @@ db/*.sqlite
 prices.sqlite
 prices.sqlite.tmp
 outputs/
+
+.verification/data/processed/
+test_output*.txt

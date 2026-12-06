@@ -2,14 +2,27 @@
 
 Purpose: anyone can read this file, see exactly where the project stopped, and continue without asking questions.
 
-Last updated: 2026-11-30
+Last updated: 2026-12-06
 
 ## Current status
 
-- Phase: **Phase 3 — Forecasting and early warnings complete**
-- Overall: Phases 0–3 notebooks created, executed and verified; Phase 4 is next
-- Next person should start with: **Phase 4, first checkbox in `TODO.md`** (Streamlit dashboard)
-- Deferred by V1 scope: official GSS record/base-year verification requires external data outside the workbook
+- Phase: **Phase 4 — Dashboard built (two pipelines coexist; see "Pipeline layout" below)**
+- Overall: notebook pipeline covers Phases 0–3; `.verification/` pipeline rebuilds the data with external WFP/GSS sources and includes a tested Streamlit dashboard
+- Next person should start with: **Phase 5, first checkbox in `TODO.md`** (testing and delivery)
+- Deferred by V1 scope: none — `.verification/` now verifies workbook inflation against official GSS reference values
+
+## Pipeline layout
+
+- `notebooks/` — the taught notebook pipeline (Phases 1–3). Canonical for the academic report narrative. Known issue: the gap-
+  imputation in `02_build_clean_data.ipynb` writes NaN instead of interpolated values (marked `is_imputed=True` but empty);
+  downstream treats them as missing so results are unaffected, but the "filled" claim is false.
+- `.verification/` — script pipeline (`run_pipeline.py` + `scripts/`) that rebuilds `data/processed` and `prices.sqlite`
+  with the Aug-2015 WFP supplement and official GSS reference checks, then trains forecasts and alerts. Dashboard:
+  `.verification/app/streamlit_app.py` (`streamlit run .verification/app/streamlit_app.py`). Its outputs are gitignored;
+  regenerate with `.verification/run_pipeline.py`, `scripts/historical_analysis.py`, `scripts/train_forecasts.py`,
+  `scripts/build_alerts.py`. Tests: `pytest .verification/tests`.
+- The two pipelines produce different series counts and splits by design; use `.verification/` results for the dashboard
+  and the notebooks for the report narrative. Do not mix their CSVs.
 
 ## Decisions already made
 

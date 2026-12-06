@@ -55,7 +55,7 @@ Scope: six-week group project using `Ghana_Food_Price_vs_Inflation_Master.xlsx` 
 - [x] Add notebook validation cells for forecast and alert outputs
 
 ## Phase 4 — Dashboard (Weeks 4–5)
-- [ ] Create the Streamlit app connected to SQLite
+- [x] Create the Streamlit app connected to SQLite (`.verification/app/streamlit_app.py`; the root `app.py` was removed — it was broken)
 - [ ] Build the six pages: Overview, Trends, Market comparison, Forecast, Alerts, Inflation link
 - [ ] Add market, commodity and date filters with clear units and labels
 - [ ] Show the last observation date (July 2023)
