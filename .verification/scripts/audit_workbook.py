@@ -7,7 +7,7 @@ import pandas as pd
 
 
 ROOT = Path(__file__).resolve().parents[1]
-WORKBOOK = ROOT / "Ghana_Food_Price_vs_Inflation_Master.xlsx"
+WORKBOOK = ROOT.parent / "Ghana_Food_Price_vs_Inflation_Master.xlsx"
 GSS_REFERENCE = ROOT / "data" / "reference" / "gss_inflation.csv"
 WFP_SUPPLEMENT = ROOT / "data" / "reference" / "wfp_august_2015_prices.csv"
 MARKET_KEY = ["date", "market", "commodity_group"]

@@ -2,7 +2,7 @@
 
 Purpose: anyone can read this file, see exactly where the project stopped, and continue without asking questions.
 
-Last updated: 2026-12-06
+Last updated: 2026-12-06 (pipeline verified end-to-end)
 
 ## Current status
 
@@ -110,6 +110,8 @@ Last updated: 2026-12-06
 | 2026-11-30 | 2 | Created and executed the fixed basket, inflation link and findings report | `notebooks/04_fixed_basket_and_inflation_link.ipynb`, `outputs/analysis/findings_report.md` | Start Phase 3 | Index range 90.00–311.41; strongest r = 0.277 |
 | 2026-11-30 | 3 | Created and executed the forecasting backtest with validation tuning | `notebooks/05_forecasting_backtest.ipynb`, `outputs/forecasts/`, `prices.sqlite` | Build anomaly alerts | 651 forecasts; 72 metrics; 0 failures; naive wins all horizons |
 | 2026-11-30 | 3 | Created and executed anomaly alerts with z-scores and Isolation Forest | `notebooks/06_anomaly_alerts.ipynb`, `outputs/forecasts/alerts.csv`, `alert_summary.md`, `alert_timeline.html`, `prices.sqlite` | Start Phase 4 dashboard | 151 alerts; 69 Isolation Forest alerts; 53 overlap |
+| 2026-12-06 | merge | Merged `project-setup` (juju1240): `.verification/` pipeline + dashboard; removed broken `app.py` and committed artifacts; fixed notebook 02 imputation (45 rows now interpolated, was NaN); fixed `requirements.txt` typo | whole repo | Phase 5 testing/delivery | Two pipelines coexist by design; see Pipeline layout |
+| 2026-12-06 | 4 | Ran `.verification` pipeline end-to-end: run_pipeline, historical_analysis, train_forecasts (54 runs, 3215 predictions, 0 failures), build_alerts (227+227 alerts); `pytest .verification/tests` 11 passed; dashboard serves on Streamlit | `.verification/data/processed/` | Phase 5: clean-machine run + user testing + report/slides | Fixed `audit_workbook.py` workbook path (expects repo root, not `.verification/`) |
 
 ## How to pick up where I left off
 

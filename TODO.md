@@ -11,7 +11,7 @@ Scope: six-week group project using `Ghana_Food_Price_vs_Inflation_Master.xlsx` 
 - [x] Install pandas, NumPy, OpenPyXL, statsmodels, scikit-learn, Streamlit, Plotly, pytest, JupyterLab and ipykernel
 - [x] Add `.gitignore` for `.venv/`, caches and generated outputs
 - [ ] Confirm the six markets, seven commodities and retrospective framing with the group
-- [ ] Create Jupyter notebooks for each phase when the code is reintroduced
+- [x] Create Jupyter notebooks for each phase when the code is reintroduced
 
 ## Phase 1 — Data audit and cleaning (Week 1)
 - [x] Open the workbook and list every sheet, column and row count
@@ -33,7 +33,7 @@ Scope: six-week group project using `Ghana_Food_Price_vs_Inflation_Master.xlsx` 
 - [x] Calculate seasonality by calendar month
 - [x] Calculate month-on-month and year-on-year percentage changes
 - [x] Build a fixed-basket price index with a stated base period and weights
-- [ ] Verify workbook inflation figures against official GSS records and base year (deferred: external data)
+- [x] Verify workbook inflation figures against official GSS records (`.verification/data/reference/gss_inflation.csv`)
 - [x] Compare index changes with GSS food inflation on matching dates
 - [x] Calculate correlations at lags 0, 1, 2 and 3 months with sample sizes
 - [x] Write a short findings report; weak relationships are acceptable findings
@@ -56,12 +56,12 @@ Scope: six-week group project using `Ghana_Food_Price_vs_Inflation_Master.xlsx` 
 
 ## Phase 4 — Dashboard (Weeks 4–5)
 - [x] Create the Streamlit app connected to SQLite (`.verification/app/streamlit_app.py`; the root `app.py` was removed — it was broken)
-- [ ] Build the six pages: Overview, Trends, Market comparison, Forecast, Alerts, Inflation link
-- [ ] Add market, commodity and date filters with clear units and labels
-- [ ] Show the last observation date (July 2023)
+- [x] Build the six pages: Overview, Trends, Market comparison, Forecast, Alerts, Inflation link
+- [x] Add market, commodity and date filters with clear units and labels
+- [x] Show the last observation date (July 2023)
 - [ ] Distinguish actual, interpolated and forecast values visually
-- [ ] Add downloadable results
-- [ ] Add model performance and data quality sections if time permits
+- [x] Add downloadable results
+- [x] Add model performance and data quality sections (`.verification/app/streamlit_app.py`)
 - [ ] Test on desktop and mobile; keep training separate from app interactions
 
 ## Phase 5 — Test and deliver (Week 6)
