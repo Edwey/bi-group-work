@@ -37,7 +37,8 @@ def load_tables(path, modified):
             table: pd.read_sql_query(f"SELECT * FROM {table}", db)
             for table in ("historical_trends", "seasonality", "volatility", "market_comparison",
                           "forecast_runs", "forecasts", "model_metrics", "alert_details",
-                          "inflation_comparison", "inflation_correlations", "data_quality_report")
+                          "inflation_comparison", "inflation_correlations", "data_quality_report",
+                          "price_index")
         }
 
 
@@ -68,22 +69,43 @@ def scope(frame, markets, commodities, dates):
     ].copy()
 
 
-def overview(rows, alerts, quality):
+def overview(rows, alerts, quality, price_index):
     observed = rows.loc[rows["value_status"].eq("observed")]
-    a, b, c = st.columns(3)
+    a, b, c, d = st.columns(4)
     a.metric("Markets reporting", observed["market"].nunique())
     b.metric("Observed prices", len(observed))
     c.metric("Flagged price movements", len(alerts.drop_duplicates(["series_id", "date"])))
+    e = price_index.dropna(subset=["index_value"]) if not price_index.empty else price_index
+    latest_index = e.sort_values("date").iloc[-1] if len(e) else None
+    d.metric("Food basket index", f"{latest_index['index_value']:.1f}" if latest_index is not None else "N/A",
+             help=f"Base {latest_index['base_period']} = 100" if latest_index is not None else None)
     st.subheader("Latest available prices")
     latest = observed.sort_values("date").drop_duplicates("series_id", keep="last")
     display_table(latest[["market", "commodity_group", "date", "price_per_kg_ghs", "source_id"]],
                   "latest-prices", "Download latest prices")
+    st.subheader("Fixed-basket food price index")
+    st.caption("Rice and yam across four markets, equal weights. Gaps indicate months without full coverage.")
+    if not e.empty:
+        fig = px.line(e.sort_values("date"), x="date", y="index_value",
+                      labels={"date": "Month", "index_value": "Index"},
+                      title="Fixed-basket index over time")
+        fig.add_hline(y=100, line_dash="dash", line_color="gray", annotation_text="Base = 100")
+        chart(fig, "overview-basket")
     st.subheader("Data coverage")
     selected = quality.loc[quality["series_id"].isin(rows["series_id"])].copy()
     selected["completeness_pct"] = selected["completeness"] * 100
     st.caption("Coverage is measured over the full history of each selected series.")
     display_table(selected[["market", "commodity_group", "observed_months", "missing_months", "completeness_pct",
                             "eligibility_reason"]], "data-coverage", "Download coverage report")
+    with st.expander("About this data"):
+        st.markdown(
+            "- **Source**: `Ghana_Food_Price_vs_Inflation_Master.xlsx` (WFP wholesale food prices, GHS/kg), "
+            "plus the August 2015 WFP supplement and official GSS inflation reference values.\n"
+            "- **Scope**: six Ghanaian wholesale markets, seven commodity groups, 2006–2023.\n"
+            "- **Forecasts**: historical backtest only — projections start after each series' last observation; "
+            "accuracy is measured on a held-out test period.\n"
+            "- **Alerts**: flag unusual month-on-month moves for review; they are not predictions of causes."
+        )
 
 
 def trends(rows):
@@ -159,6 +181,15 @@ def forecast(rows, runs, predictions, metrics):
     accuracy = metrics.merge(runs.loc[runs["series_id"].eq(chosen)], on="run_id")
     display_table(accuracy[["model", "training_cutoff", "horizon", "target_count", "mae", "rmse", "mape"]],
                   "forecast-accuracy", "Download test metrics")
+    if not accuracy.empty:
+        acc = accuracy.copy()
+        acc["model"] = acc["model"].map(lambda m: MODEL_NAMES.get(m, m))
+        fig = px.bar(acc, x="horizon", y="mae", color="model", barmode="group",
+                     labels={"horizon": "Forecast horizon (months)", "mae": "MAE (GHS/kg)",
+                             "model": "Model"},
+                     title="Held-out MAE by model and horizon")
+        chart(fig, "forecast-accuracy-chart")
+        st.caption("Lower MAE is better. The naïve baseline is intentionally simple and often hard to beat.")
 
 
 def alerts_page(alerts):
@@ -168,6 +199,20 @@ def alerts_page(alerts):
     alerts = alerts.loc[alerts["method"].isin(methods)].sort_values("date", ascending=False)
     if alerts.empty:
         st.info("There are no alerts in this selection.")
+    else:
+        timeline = alerts.copy()
+        timeline["month"] = pd.to_datetime(timeline["date"]).dt.to_period("M").dt.to_timestamp()
+        fig = px.scatter(
+            timeline, x="month", y="change_pct", color="severity", symbol="method",
+            hover_data={"series_id": True, "market": True, "commodity_group": True,
+                        "date": True, "change_pct": ":.1f"},
+            labels={"month": "Month", "change_pct": "Month-on-month change (%)",
+                    "severity": "Severity", "method": "Method"},
+            title="Alert timeline — month-on-month price changes",
+        )
+        fig.add_hline(y=0, line_color="gray", line_width=1)
+        fig.update_traces(marker=dict(size=9, opacity=0.75))
+        chart(fig, "alert-timeline")
     st.caption("Both methods can flag the same month. A flag identifies a price movement for review.")
     display_table(alerts[["date", "market", "commodity_group", "change_pct", "severity", "method", "explanation"]],
                   "alerts", "Download alerts")
@@ -230,7 +275,7 @@ def main():
         st.info("There are no prices for this selection. Change the filters to continue.")
         return
     if page == "Overview":
-        overview(rows, alerts, tables["data_quality_report"])
+        overview(rows, alerts, tables["data_quality_report"], tables["price_index"])
     elif page == "Trends":
         trends(rows)
     elif page == "Market Comparison":
