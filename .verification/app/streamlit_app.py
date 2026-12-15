@@ -284,7 +284,7 @@ def forecast(rows, runs, predictions, metrics):
     chart(figure, "forecast-plot")
     display_table(future[["model", "forecast_origin", "target_month", "horizon", "prediction",
                           "lower_bound", "upper_bound"]], "forecasts", "Download forecasts")
-    st.subheader("Held-out test accuracy")
+    st.subheader("Prediction check — how the models scored")
     accuracy = metrics.merge(runs.loc[runs["series_id"].eq(chosen)], on="run_id")
     display_table(accuracy[["model", "training_cutoff", "horizon", "target_count", "mae", "rmse", "mape"]],
                   "forecast-accuracy", "Download test metrics")
@@ -297,18 +297,42 @@ def forecast(rows, runs, predictions, metrics):
                      title="Held-out MAE by model and horizon")
         chart(fig, "forecast-accuracy-chart")
         st.caption("Lower MAE is better. The naïve baseline is intentionally simple and often hard to beat.")
+    test_runs = runs.loc[(runs["series_id"].eq(chosen)) & (runs["phase"].eq("test"))]
+    test_preds = predictions.loc[predictions["run_id"].isin(test_runs["run_id"])]
+    if not test_preds.empty:
+        origin = test_preds["forecast_origin"].max()
+        check = test_preds.loc[
+            test_preds["forecast_origin"].eq(origin) & test_preds["horizon"].eq(1)
+        ].merge(test_runs[["run_id", "model"]], on="run_id")
+        price_map = (
+            rows.loc[rows["series_id"].eq(chosen)]
+            .set_index("date")["price_per_kg_ghs"]
+            .to_dict()
+        )
+        lines = [
+            f"• Check point <b>{pd.Timestamp(origin):%b %Y}</b> — what each model predicted "
+            "1 month ahead, and what the price actually was:"
+        ]
+        for r in check.itertuples():
+            actual = price_map.get(r.target_month)
+            actual_txt = f"GH₵{actual:.2f}" if pd.notna(actual) else "no reading"
+            lines.append(
+                f"　- {MODEL_NAMES.get(r.model, r.model)} predicted <b>GH₵{r.prediction:.2f}/kg</b> "
+                f"— actual was <b>{actual_txt}/kg</b>."
+            )
+        lines.append("• The chart above averages this kind of miss across the whole check year.")
+        fact(lines)
     if not future.empty:
-        latest_target = future["target_month"].max()
-        latest_preds = future.loc[future["target_month"].eq(latest_target)]
-        parts = [f"{MODEL_NAMES.get(r.model, r.model)} ≈ GH₵{r.prediction:.2f}/kg"
-                 for r in latest_preds.itertuples()]
+        t_min, t_max = future["target_month"].min(), future["target_month"].max()
+        p_min, p_max = future["prediction"].min(), future["prediction"].max()
         last_actual = history["price_per_kg_ghs"].iloc[-1]
+        hist_end = history["date"].max()
         fact([
-            f"• Latest projections for <b>{labels.get(chosen, chosen)}</b> around "
-            f"<b>{pd.Timestamp(latest_target):%b %Y}</b>: " + "; ".join(parts) + ".",
-            f"• The last real price was <b>GH₵{last_actual:.2f}/kg</b>. "
+            f"• Standing at <b>{pd.Timestamp(hist_end):%b %Y}</b>, the models project "
+            f"<b>{labels.get(chosen, chosen)}</b> from <b>{pd.Timestamp(t_min):%b %Y} to "
+            f"{pd.Timestamp(t_max):%b %Y}</b>: predicted range <b>GH₵{p_min:.2f}–GH₵{p_max:.2f}/kg</b>.",
+            f"• Last real price: <b>GH₵{last_actual:.2f}/kg</b>. "
             "The shaded band on SARIMA shows its uncertainty range.",
-            "• These are backtest projections — scored on a past year, not live predictions.",
         ])
 
 
