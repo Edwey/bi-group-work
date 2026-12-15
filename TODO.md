@@ -73,6 +73,13 @@ Scope: six-week group project using `Ghana_Food_Price_vs_Inflation_Master.xlsx` 
 - [ ] State limitations: data age, incomplete series, uncertain conversions, wholesale vs consumer prices, forecast error
 - [ ] Practise the demo and defence answers
 
+## Phase 6 — Dashboard v2 (stretch / post-submission)
+- [ ] Visualize model training: show the train/validation/test split, SARIMA diagnostics and residual plots, Random Forest feature importance, per-horizon learning curves
+- [ ] Add an in-dashboard "Train model" action: pick a series, run training from the UI, show progress, write results to SQLite (keep heavy training out of page load)
+- [ ] Evaluate dashboard frameworks: Streamlit vs Dash vs Panel vs custom HTML/JS — decide if a rebuild is worth it (charts are already Plotly, so Dash is the lowest-friction alternative)
+- [ ] Personalized look: custom CSS theme, branded layout, or a presentation-mode page tuned for screen-sharing
+- [ ] Test the dashboard on desktop and mobile browsers
+
 ## Rules
 - Update `PROGRESS.md` after every work session, even if only one item changed.
 - Check an item off only when the artifact actually exists.

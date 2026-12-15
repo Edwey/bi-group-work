@@ -128,3 +128,4 @@ Last updated: 2026-12-06 (pipeline verified end-to-end)
 - Wholesale market prices and consumer inflation are different measures.
 - A fixed-basket index has been rebuilt; the workbook FPI is not used for the inflation comparison because its basket may change over time.
 - Phases 1–3 artifacts exist; Phase 4–5 artifacts do not exist in this restarted cycle yet.
+| 2026-12-15 | 4 | Dashboard plain-language layer: Summary page, per-page "what this page is telling you" cards (theme-aware containers, moved above intros), Forecast check card extended with most-accurate model, why-it-won, future direction and buyer/seller suggestions | `.verification/app/streamlit_app.py`, `TODO.md` | Phase 6 dashboard v2 items added (training visualization, in-dashboard training, framework evaluation) | Streamlit theming limits noted; Dash is lowest-friction alternative since charts are Plotly |
