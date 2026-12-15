@@ -11,7 +11,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 DATABASE = Path(__file__).resolve().parents[1] / "data" / "processed" / "prices.sqlite"
-PAGES = ("Overview", "Trends", "Market Comparison", "Forecast", "Alerts", "Inflation Link")
+PAGES = ("Summary", "Overview", "Trends", "Market Comparison", "Forecast", "Alerts", "Inflation Link")
 COLORS = ["#087f5b", "#b55616", "#3161a3", "#90509b", "#947016", "#256d79", "#ad3e51"]
 MARKET_ORDER = ["Accra", "Bolgatanga", "Kumasi", "Sekondi/Takoradi", "Techiman", "Wa"]
 MODEL_NAMES = {"naive": "Naïve baseline", "sarima": "SARIMA", "random_forest": "Random Forest"}
@@ -244,6 +244,155 @@ def inflation_page(inflation, correlations, dates):
     st.download_button("Download plotted data", rows.to_csv(index=False), "inflation-comparison.csv", "text/csv")
 
 
+def summary_page(tables):
+    """Executive summary: the whole project story on one page."""
+    trends = tables["historical_trends"]
+    alerts = tables["alert_details"]
+    runs = tables["forecast_runs"]
+    metrics = tables["model_metrics"]
+    inflation = tables["inflation_comparison"]
+    index = tables["price_index"]
+
+    st.title("Executive Summary")
+    st.caption(
+        "Ghana Food Price & Inflation Intelligence — what the data shows, what the models found, "
+        "and how reliable the predictions are. Historical prototype; data ends July 2023."
+    )
+    st.divider()
+
+    # ── Section 1: the data in numbers ──────────────────────────────────
+    st.subheader("The data")
+    st.markdown(
+        "Wholesale food prices reported by WFP across six Ghanaian markets — Accra, Kumasi, "
+        "Techiman, Bolgatanga, Sekondi/Takoradi and Wa — for seven staples (rice, yam, plantain, "
+        "beans, gari, meat, tomatoes), January 2006 to July 2023. All prices are comparable "
+        "because they are normalized to **Ghana cedis per kilogram**."
+    )
+    observed = trends.loc[trends["value_status"].eq("observed")]
+    a, b, c, d = st.columns(4)
+    a.metric("Markets", observed["market"].nunique())
+    b.metric("Price observations", f"{len(observed):,}")
+    c.metric("Food groups", observed["commodity_group"].nunique())
+    e = index.dropna(subset=["index_value"]) if not index.empty else index
+    first_idx = e.sort_values("date").iloc[0] if len(e) else None
+    last_idx = e.sort_values("date").iloc[-1] if len(e) else None
+    d.metric("Basket index (latest)", f"{last_idx['index_value']:.0f}" if last_idx is not None else "N/A",
+             help="Fixed basket of rice & yam, 4 markets. Base year = 100.")
+
+    if not e.empty:
+        fig = px.line(e.sort_values("date"), x="date", y="index_value",
+                      labels={"date": "Month", "index_value": "Index"},
+                      title="Fixed-basket food price index — 100 means 'average for the base year'")
+        fig.add_hline(y=100, line_dash="dash", line_color="gray")
+        chart(fig, "summary-basket")
+        st.caption(
+            "The index tracks the combined price of rice and yam across four markets. "
+            "When the line rises, staple food got more expensive that month."
+        )
+
+    # ── Section 2: headline findings ────────────────────────────────────
+    st.subheader("What we found")
+    col1, col2, col3 = st.columns(3)
+
+    change = None
+    if first_idx is not None and last_idx is not None and first_idx["index_value"]:
+        change = (last_idx["index_value"] / first_idx["index_value"] - 1) * 100
+    with col1:
+        st.metric("Staple prices", f"{change:+.0f}%" if change is not None else "N/A",
+                  "vs first basket reading", delta_color="off")
+        st.caption("The basket index measures how much rice & yam prices moved overall.")
+
+    alerts_2022 = alerts.loc[pd.to_datetime(alerts["date"]).dt.year.eq(2022)] if not alerts.empty else alerts
+    with col2:
+        st.metric("Alerts in 2022", len(alerts_2022) if not alerts_2022.empty else 0,
+                  "unusual price moves flagged")
+        st.caption("Both detection methods agreed the 2022 cost-of-living surge was real.")
+
+    test_metrics = metrics.merge(runs[["run_id", "model"]], on="run_id", how="inner")
+    test_metrics = test_metrics.loc[test_metrics["run_id"].str.endswith("-test")]
+    mae_by_model = (test_metrics.groupby("model")["mae"].mean().sort_values()
+                    if not test_metrics.empty else pd.Series(dtype=float))
+    best_model = mae_by_model.index[0] if len(mae_by_model) else None
+    with col3:
+        st.metric("Best forecasting model", {"naive": "Naïve baseline", "sarima": "SARIMA",
+                                             "random_forest": "Random Forest"}.get(best_model, best_model or "N/A"))
+        st.caption(f"Lowest average error on unseen data (MAE {mae_by_model.iloc[0]:.2f} GHS/kg)." if len(mae_by_model) else "")
+
+    if len(mae_by_model):
+        fig = px.bar(mae_by_model.reset_index().rename(columns={"index": "model", 0: "mae"}),
+                     x="model", y="mae",
+                     labels={"model": "Model", "mae": "Mean absolute error (GHS/kg)"},
+                     title="Forecast accuracy — lower is better (held-out test period)")
+        fig.update_layout(showlegend=False)
+        chart(fig, "summary-mae")
+        st.caption(
+            "All three models predicted 1–3 months ahead on data they never saw during training. "
+            "The simple 'tomorrow = today' baseline won — an honest result we report rather than hide."
+        )
+
+    # ── Section 3: alerts over time ─────────────────────────────────────
+    st.subheader("When prices moved unusually")
+    st.markdown(
+        "The alert system flags months where a price change was unusual **for that series' own history** — "
+        "not just 'big', but 'bigger than this market usually does'."
+    )
+    if not alerts.empty:
+        by_year = (alerts.assign(year=pd.to_datetime(alerts["date"]).dt.year)
+                   .groupby("year").size().reset_index(name="alerts"))
+        fig = px.bar(by_year, x="year", y="alerts",
+                     labels={"year": "Year", "alerts": "Flagged price movements"},
+                     title="Alerts per year — watch 2022")
+        chart(fig, "summary-alerts-year")
+        st.caption(
+            "Alerts cluster around known events — especially the 2022 food-price surge documented across Ghana."
+        )
+
+    # ── Section 4: food prices vs inflation ─────────────────────────────
+    st.subheader("Do food prices drive inflation?")
+    st.markdown(
+        "We compared our fixed-basket price changes against official GSS food inflation, "
+        "testing whether market prices move *before* official inflation (lags 0–3 months)."
+    )
+    if not inflation.empty:
+        plot = inflation[["date", "yoy_pct", "gss_food_inflation_yoy_pct"]].dropna()
+        fig = go.Figure()
+        fig.add_scatter(x=plot["date"], y=plot["yoy_pct"], name="Fixed basket YoY %", line={"color": COLORS[0]})
+        fig.add_scatter(x=plot["date"], y=plot["gss_food_inflation_yoy_pct"],
+                        name="GSS food inflation YoY %", line={"color": COLORS[1], "dash": "dash"})
+        fig.update_layout(title="Basket price changes vs official food inflation (year-on-year)",
+                          xaxis_title="Month", yaxis_title="YoY change (%)")
+        chart(fig, "summary-inflation")
+        st.caption(
+            "The lines broadly move together but the correlation is modest — wholesale market prices and "
+            "consumer inflation measure different baskets at different stages of the supply chain."
+        )
+
+    # ── Section 5: honest limitations ───────────────────────────────────
+    st.subheader("What this does NOT claim")
+    for line in [
+        "**Not live** — the data ends July 2023. This is a historical prototype, not current monitoring.",
+        "**Wholesale, not retail** — market prices differ from what consumers pay in shops.",
+        "**Forecasts are backtests** — models were scored on a past year they never saw; they are not guarantees.",
+        "**Alerts flag, not predict causes** — an alert means 'unusual move, worth a look'.",
+        "**Coverage is partial** — only rice and yam met the quality bar for forecasting; other series are shown but not modeled.",
+    ]:
+        st.markdown(f"- {line}")
+
+    # ── Downloadable summary ────────────────────────────────────────────
+    summary_stats = pd.DataFrame([
+        {"metric": "markets", "value": observed["market"].nunique()},
+        {"metric": "observed_price_rows", "value": len(observed)},
+        {"metric": "commodity_groups", "value": observed["commodity_group"].nunique()},
+        {"metric": "basket_index_first", "value": first_idx["index_value"] if first_idx is not None else None},
+        {"metric": "basket_index_last", "value": last_idx["index_value"] if last_idx is not None else None},
+        {"metric": "alerts_2022", "value": len(alerts_2022)},
+        {"metric": "best_model", "value": best_model},
+        {"metric": "best_model_mae", "value": mae_by_model.iloc[0] if len(mae_by_model) else None},
+    ])
+    st.download_button("Download summary stats", summary_stats.to_csv(index=False).encode("utf-8"),
+                       "executive-summary.csv", "text/csv", key="summary-download")
+
+
 def main():
     st.title("Ghana Food Price & Inflation Intelligence System")
     if not DATABASE.is_file():
@@ -264,6 +413,9 @@ def main():
     dates = range_filter(first, latest)
     if page == "Inflation Link":
         inflation_page(tables["inflation_comparison"], tables["inflation_correlations"], dates)
+        return
+    if page == "Summary":
+        summary_page(tables)
         return
 
     markets = st.sidebar.multiselect("Markets", MARKET_ORDER, default=MARKET_ORDER)
