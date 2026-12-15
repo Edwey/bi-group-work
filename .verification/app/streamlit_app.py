@@ -93,24 +93,19 @@ PLAIN = {
 def plain_intro(key):
     """Show a plain-language intro box when Simple mode is on."""
     if st.session_state.get("simple_mode", True):
-        st.markdown(
-            "<div style='background:#E8F4FD;border-left:4px solid #2196F3;padding:10px 14px;"
-            "border-radius:6px;margin-bottom:14px;font-size:0.95em;color:#1a1a1a;'>" + PLAIN[key] + "</div>",
-            unsafe_allow_html=True,
-        )
+        with st.container(border=True):
+            st.markdown(PLAIN[key], unsafe_allow_html=True)
 
 
 def fact(lines):
     """Plain-language 'what this means' card stating the actual numbers on screen."""
     if not st.session_state.get("simple_mode", True):
         return
-    body = "<br>".join(lines)
-    st.markdown(
-        "<div style='background:#F1F8E9;border-left:4px solid #7CB342;padding:10px 14px;"
-        "border-radius:6px;margin:10px 0 14px 0;font-size:0.95em;color:#1a1a1a;'>"
-        "<b>What this page is telling you:</b><br>" + body + "</div>",
-        unsafe_allow_html=True,
-    )
+    with st.container(border=True):
+        st.markdown(
+            "<b>What this page is telling you:</b><br>" + "<br>".join(lines),
+            unsafe_allow_html=True,
+        )
 
 
 def range_filter(min_date, max_date):
@@ -130,28 +125,9 @@ def scope(frame, markets, commodities, dates):
 
 
 def overview(rows, alerts, quality, price_index):
-    plain_intro("overview")
     observed = rows.loc[rows["value_status"].eq("observed")]
-    a, b, c, d = st.columns(4)
-    a.metric("Markets reporting", observed["market"].nunique())
-    b.metric("Observed prices", len(observed))
-    c.metric("Flagged price movements", len(alerts.drop_duplicates(["series_id", "date"])))
     e = price_index.dropna(subset=["index_value"]) if not price_index.empty else price_index
     latest_index = e.sort_values("date").iloc[-1] if len(e) else None
-    d.metric("Food basket index", f"{latest_index['index_value']:.1f}" if latest_index is not None else "N/A",
-             help=f"Base {latest_index['base_period']} = 100" if latest_index is not None else None)
-    st.subheader("Latest available prices")
-    latest = observed.sort_values("date").drop_duplicates("series_id", keep="last")
-    display_table(latest[["market", "commodity_group", "date", "price_per_kg_ghs", "source_id"]],
-                  "latest-prices", "Download latest prices")
-    st.subheader("Fixed-basket food price index")
-    st.caption("Rice and yam across four markets, equal weights. Gaps indicate months without full coverage.")
-    if not e.empty:
-        fig = px.line(e.sort_values("date"), x="date", y="index_value",
-                      labels={"date": "Month", "index_value": "Index"},
-                      title="Fixed-basket index over time")
-        fig.add_hline(y=100, line_dash="dash", line_color="gray", annotation_text="Base = 100")
-        chart(fig, "overview-basket")
     lines = []
     if len(observed):
         last_row = observed.sort_values("date").iloc[-1]
@@ -171,6 +147,25 @@ def overview(rows, alerts, quality, price_index):
         f"markets and <b>{observed['commodity_group'].nunique()}</b> food groups."
     )
     fact(lines)
+    plain_intro("overview")
+    a, b, c, d = st.columns(4)
+    a.metric("Markets reporting", observed["market"].nunique())
+    b.metric("Observed prices", len(observed))
+    c.metric("Flagged price movements", len(alerts.drop_duplicates(["series_id", "date"])))
+    d.metric("Food basket index", f"{latest_index['index_value']:.1f}" if latest_index is not None else "N/A",
+             help=f"Base {latest_index['base_period']} = 100" if latest_index is not None else None)
+    st.subheader("Latest available prices")
+    latest = observed.sort_values("date").drop_duplicates("series_id", keep="last")
+    display_table(latest[["market", "commodity_group", "date", "price_per_kg_ghs", "source_id"]],
+                  "latest-prices", "Download latest prices")
+    st.subheader("Fixed-basket food price index")
+    st.caption("Rice and yam across four markets, equal weights. Gaps indicate months without full coverage.")
+    if not e.empty:
+        fig = px.line(e.sort_values("date"), x="date", y="index_value",
+                      labels={"date": "Month", "index_value": "Index"},
+                      title="Fixed-basket index over time")
+        fig.add_hline(y=100, line_dash="dash", line_color="gray", annotation_text="Base = 100")
+        chart(fig, "overview-basket")
     st.subheader("Data coverage")
     selected = quality.loc[quality["series_id"].isin(rows["series_id"])].copy()
     selected["completeness_pct"] = selected["completeness"] * 100
@@ -189,6 +184,21 @@ def overview(rows, alerts, quality, price_index):
 
 
 def trends(rows):
+    lines = []
+    if "mom_pct" in rows.columns and not rows.empty:
+        latest_month = rows["date"].max()
+        month_rows = rows.loc[rows["date"].eq(latest_month)].dropna(subset=["mom_pct"])
+        if len(month_rows):
+            top = month_rows.loc[month_rows["mom_pct"].idxmax()]
+            bot = month_rows.loc[month_rows["mom_pct"].idxmin()]
+            lines = [
+                f"• In <b>{pd.Timestamp(latest_month):%b %Y}</b>, the biggest jump was <b>"
+                f"{top['commodity_group']} in {top['market']} ({top['mom_pct']:+.1f}% vs the month before)</b>.",
+                f"• The biggest drop was <b>{bot['commodity_group']} in {bot['market']} "
+                f"({bot['mom_pct']:+.1f}%)</b> — prices fall as well as rise.",
+                "• Each line is one market-and-food pair; where lines sit close together, prices are similar across markets.",
+            ]
+    fact(lines)
     plain_intro("trends")
     st.subheader("Historical price trends")
     indicator = st.radio("Measure", ("Price (GHS/kg)", "Month-on-month change (%)", "Year-on-year change (%)"),
@@ -199,19 +209,6 @@ def trends(rows):
     chart(px.line(ordered, x="date", y=metric, color="series", color_discrete_sequence=COLORS,
                   labels={"date": "Month", metric: indicator, "series": "Series"}), "price-trends")
     st.caption("Gaps show unavailable observations or missing calendar comparisons.")
-    if "mom_pct" in rows.columns and not rows.empty:
-        latest_month = rows["date"].max()
-        month_rows = rows.loc[rows["date"].eq(latest_month)].dropna(subset=["mom_pct"])
-        if len(month_rows):
-            top = month_rows.loc[month_rows["mom_pct"].idxmax()]
-            bot = month_rows.loc[month_rows["mom_pct"].idxmin()]
-            fact([
-                f"• In <b>{pd.Timestamp(latest_month):%b %Y}</b>, the biggest jump was <b>"
-                f"{top['commodity_group']} in {top['market']} ({top['mom_pct']:+.1f}% vs the month before)</b>.",
-                f"• The biggest drop was <b>{bot['commodity_group']} in {bot['market']} "
-                f"({bot['mom_pct']:+.1f}%)</b> — prices fall as well as rise.",
-                "• Each line is one market-and-food pair; where lines sit close together, prices are similar across markets.",
-            ])
     st.subheader("Seasonality and volatility")
     stats = rows.assign(calendar_month=pd.to_datetime(rows["date"]).dt.month)
     seasonal = stats.groupby(["market", "commodity_group", "calendar_month"], as_index=False).agg(
@@ -227,7 +224,6 @@ def trends(rows):
 
 
 def market_comparison(rows):
-    plain_intro("market")
     st.subheader("Compare market prices")
     available = rows.loc[rows["value_status"].eq("observed")]
     if available.empty:
@@ -237,9 +233,6 @@ def market_comparison(rows):
     available = available.loc[available["commodity_group"].eq(commodity)]
     month = st.selectbox("Comparison month", sorted(available["date"].unique(), reverse=True))
     matched = available.loc[available["date"].eq(month)].sort_values("price_per_kg_ghs")
-    st.caption(f"{len(matched)} selected markets reporting · Wholesale, GHS/kg")
-    chart(px.bar(matched, x="market", y="price_per_kg_ghs", color_discrete_sequence=[COLORS[0]],
-                 labels={"market": "Market", "price_per_kg_ghs": "GHS/kg"}), "market-prices")
     if len(matched) > 1:
         cheap = matched.loc[matched["price_per_kg_ghs"].idxmin()]
         dear = matched.loc[matched["price_per_kg_ghs"].idxmax()]
@@ -251,12 +244,15 @@ def market_comparison(rows):
             f"— a <b>{gap:.0f}% gap</b> between markets.",
             "• Longer bar = higher price per kilo that month.",
         ])
+    plain_intro("market")
+    st.caption(f"{len(matched)} selected markets reporting · Wholesale, GHS/kg")
+    chart(px.bar(matched, x="market", y="price_per_kg_ghs", color_discrete_sequence=[COLORS[0]],
+                 labels={"market": "Market", "price_per_kg_ghs": "GHS/kg"}), "market-prices")
     display_table(matched[["market", "date", "commodity_group", "price_per_kg_ghs", "source_id"]],
                   "market-comparison", "Download comparison")
 
 
 def forecast(rows, runs, predictions, metrics):
-    plain_intro("forecast")
     st.subheader("Historical price forecasts")
     st.caption("Projections start after each series' last observation. Accuracy comes from the separate held-out test.")
     eligible = runs.loc[runs["phase"].eq("historical_forecast") & runs["series_id"].isin(rows["series_id"])]
@@ -268,6 +264,19 @@ def forecast(rows, runs, predictions, metrics):
     chosen = st.selectbox("Forecast series", sorted(labels, key=labels.get), format_func=labels.get)
     history = rows.loc[rows["series_id"].eq(chosen)].sort_values("date").tail(24)
     future = predictions.merge(eligible.loc[eligible["series_id"].eq(chosen)], on="run_id")
+    if not future.empty:
+        t_min, t_max = future["target_month"].min(), future["target_month"].max()
+        p_min, p_max = future["prediction"].min(), future["prediction"].max()
+        last_actual = history["price_per_kg_ghs"].iloc[-1]
+        hist_end = history["date"].max()
+        fact([
+            f"• Standing at <b>{pd.Timestamp(hist_end):%b %Y}</b>, the models project "
+            f"<b>{labels.get(chosen, chosen)}</b> from <b>{pd.Timestamp(t_min):%b %Y} to "
+            f"{pd.Timestamp(t_max):%b %Y}</b>: predicted range <b>GH₵{p_min:.2f}–GH₵{p_max:.2f}/kg</b>.",
+            f"• Last real price: <b>GH₵{last_actual:.2f}/kg</b>. "
+            "The shaded band on SARIMA shows its uncertainty range.",
+        ])
+    plain_intro("forecast")
     figure = go.Figure()
     figure.add_scatter(x=history["date"], y=history["price_per_kg_ghs"], name="Observed", line={"color": COLORS[0]})
     for color, (model, forecast_rows) in zip(COLORS[1:], future.groupby("model")):
@@ -322,26 +331,25 @@ def forecast(rows, runs, predictions, metrics):
             )
         lines.append("• The chart above averages this kind of miss across the whole check year.")
         fact(lines)
-    if not future.empty:
-        t_min, t_max = future["target_month"].min(), future["target_month"].max()
-        p_min, p_max = future["prediction"].min(), future["prediction"].max()
-        last_actual = history["price_per_kg_ghs"].iloc[-1]
-        hist_end = history["date"].max()
-        fact([
-            f"• Standing at <b>{pd.Timestamp(hist_end):%b %Y}</b>, the models project "
-            f"<b>{labels.get(chosen, chosen)}</b> from <b>{pd.Timestamp(t_min):%b %Y} to "
-            f"{pd.Timestamp(t_max):%b %Y}</b>: predicted range <b>GH₵{p_min:.2f}–GH₵{p_max:.2f}/kg</b>.",
-            f"• Last real price: <b>GH₵{last_actual:.2f}/kg</b>. "
-            "The shaded band on SARIMA shows its uncertainty range.",
-        ])
 
 
 def alerts_page(alerts):
-    plain_intro("alerts")
     st.subheader("Historical alerts")
     methods = st.multiselect("Alert methods", ["rolling_z_score", "isolation_forest"],
                              default=["rolling_z_score", "isolation_forest"])
     alerts = alerts.loc[alerts["method"].isin(methods)].sort_values("date", ascending=False)
+    if not alerts.empty:
+        biggest = alerts.loc[alerts["change_pct"].abs().idxmax()]
+        sev_counts = alerts["severity"].value_counts().to_dict()
+        fact([
+            f"• Biggest flag in this view: <b>{biggest['commodity_group']} in {biggest['market']} "
+            f"moved {biggest['change_pct']:+.1f}% in {pd.Timestamp(biggest['date']):%b %Y}</b> "
+            f"({str(biggest['method']).replace('_', ' ')}).",
+            f"• Severity split: <b>{sev_counts.get('high', 0)} high</b>, "
+            f"{sev_counts.get('moderate', 0)} moderate, {sev_counts.get('review', 0)} review.",
+            "• Each dot is one flagged month — clusters mean several markets moved unusually together.",
+        ])
+    plain_intro("alerts")
     if alerts.empty:
         st.info("There are no alerts in this selection.")
     else:
@@ -358,23 +366,12 @@ def alerts_page(alerts):
         fig.add_hline(y=0, line_color="gray", line_width=1)
         fig.update_traces(marker=dict(size=9, opacity=0.75))
         chart(fig, "alert-timeline")
-        biggest = alerts.loc[alerts["change_pct"].abs().idxmax()]
-        sev_counts = alerts["severity"].value_counts().to_dict()
-        fact([
-            f"• Biggest flag in this view: <b>{biggest['commodity_group']} in {biggest['market']} "
-            f"moved {biggest['change_pct']:+.1f}% in {pd.Timestamp(biggest['date']):%b %Y}</b> "
-            f"({str(biggest['method']).replace('_', ' ')}).",
-            f"• Severity split: <b>{sev_counts.get('high', 0)} high</b>, "
-            f"{sev_counts.get('moderate', 0)} moderate, {sev_counts.get('review', 0)} review.",
-            "• Each dot is one flagged month — clusters mean several markets moved unusually together.",
-        ])
     st.caption("Both methods can flag the same month. A flag identifies a price movement for review.")
     display_table(alerts[["date", "market", "commodity_group", "change_pct", "severity", "method", "explanation"]],
                   "alerts", "Download alerts")
 
 
 def inflation_page(inflation, correlations, dates):
-    plain_intro("inflation")
     st.subheader("Food prices and inflation")
     st.caption("The fixed basket uses rice and yam from four markets. Base year 2008 = 100.")
     measure = st.radio("Change period", ("Year-on-year", "Month-on-month"), horizontal=True)
@@ -384,12 +381,6 @@ def inflation_page(inflation, correlations, dates):
     food = f"gss_food_inflation_{period}_pct"
     field = f"{food}_verified_value_pct" if verified else food
     rows = inflation.loc[inflation["date"].between(*dates)].sort_values("date")
-    figure = go.Figure()
-    figure.add_scatter(x=rows["date"], y=rows[f"{period}_pct"], name="Fixed basket", line={"color": COLORS[0]})
-    figure.add_scatter(x=rows["date"], y=rows[field], name=basis,
-                       mode="markers" if verified else "lines", line={"color": COLORS[1]})
-    figure.update_layout(xaxis_title="Month", yaxis_title="Change (%)")
-    chart(figure, "inflation-link")
     if not rows.empty:
         last = rows.iloc[-1]
         basket_val = last[f"{period}_pct"]
@@ -402,6 +393,13 @@ def inflation_page(inflation, correlations, dates):
             "• When the two lines move together, market prices and official inflation tell the same story; "
             "gaps mean they measure different things (wholesale vs consumer prices).",
         ])
+    plain_intro("inflation")
+    figure = go.Figure()
+    figure.add_scatter(x=rows["date"], y=rows[f"{period}_pct"], name="Fixed basket", line={"color": COLORS[0]})
+    figure.add_scatter(x=rows["date"], y=rows[field], name=basis,
+                       mode="markers" if verified else "lines", line={"color": COLORS[1]})
+    figure.update_layout(xaxis_title="Month", yaxis_title="Change (%)")
+    chart(figure, "inflation-link")
     st.subheader("Full-history lag comparisons")
     summary = correlations.loc[
         correlations["measure"].eq(period)
