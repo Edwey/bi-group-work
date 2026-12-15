@@ -76,7 +76,7 @@ Scope: six-week group project using `Ghana_Food_Price_vs_Inflation_Master.xlsx` 
 ## Phase 6 — Dashboard v2 (stretch / post-submission)
 - [ ] Visualize model training: show the train/validation/test split, SARIMA diagnostics and residual plots, Random Forest feature importance, per-horizon learning curves
 - [ ] Add an in-dashboard "Train model" action: pick a series, run training from the UI, show progress, write results to SQLite (keep heavy training out of page load)
-- [ ] Evaluate dashboard frameworks: Streamlit vs Dash vs Panel vs custom HTML/JS — decide if a rebuild is worth it (charts are already Plotly, so Dash is the lowest-friction alternative)
+- [ ] Build a custom HTML/JS dashboard (decision made: replace Streamlit for v2). Python stays the engine — export charts/data as JSON/CSV from the pipeline and serve static files; use FastAPI/Flask only if live training or fresh data is needed
 - [ ] Personalized look: custom CSS theme, branded layout, or a presentation-mode page tuned for screen-sharing
 - [ ] Test the dashboard on desktop and mobile browsers
 
