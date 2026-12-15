@@ -330,6 +330,63 @@ def forecast(rows, runs, predictions, metrics):
                 f"— actual was <b>{actual_txt}/kg</b>."
             )
         lines.append("• The chart above averages this kind of miss across the whole check year.")
+        if not accuracy.empty:
+            mae_by_model = accuracy.groupby("model")["mae"].mean().sort_values()
+            best_code, best_mae = mae_by_model.index[0], mae_by_model.iloc[0]
+            worst_mae = mae_by_model.iloc[-1]
+            lines.append(
+                f"• <b>Most accurate model: {MODEL_NAMES.get(best_code, best_code)}</b> — average miss "
+                f"<b>GH₵{best_mae:.2f}/kg</b>, vs <b>GH₵{worst_mae:.2f}/kg</b> for the weakest."
+            )
+            cutoff = pd.Timestamp(test_runs["training_cutoff"].iloc[0]).strftime("%Y-%m-%d")
+            test_observed = rows.loc[
+                rows["series_id"].eq(chosen)
+                & rows["date"].gt(cutoff)
+                & rows["value_status"].eq("observed")
+            ].sort_values("date")
+            if len(test_observed) > 1:
+                prices = test_observed["price_per_kg_ghs"]
+                avg_move = prices.pct_change().abs().mean() * 100
+                if best_code == "naive":
+                    why = ("prices moved little from month to month during the check year, so "
+                           "'repeat last month's price' stayed closest to reality")
+                elif best_code == "sarima":
+                    why = "it picked up the steady trend and seasonal pattern better than the others"
+                else:
+                    why = "its use of recent prices and calendar months matched the movements best"
+                lines.append(
+                    f"• <b>Why it won:</b> {why} — the average month-on-month move was "
+                    f"~{avg_move:.1f}% across the check year."
+                )
+        if not future.empty:
+            proj = future.groupby("target_month")["prediction"].mean().sort_index()
+            first_p, last_p = float(proj.iloc[0]), float(proj.iloc[-1])
+            change = (last_p / first_p - 1) * 100 if first_p else 0.0
+            t0, t1 = pd.Timestamp(proj.index[0]), pd.Timestamp(proj.index[-1])
+            if change > 2:
+                lines.append(
+                    f"• <b>What this means ahead:</b> the models expect prices to keep rising — about "
+                    f"<b>{change:+.0f}%</b> from {t0:%b %Y} to {t1:%b %Y}."
+                )
+                lines.append(
+                    "• <b>Suggested response:</b> if prices keep climbing, buyers may want to stock "
+                    "staples earlier and sellers can review their margins — but treat this as a "
+                    "short-range signal, not a certainty."
+                )
+            elif change < -2:
+                lines.append(
+                    f"• <b>What this means ahead:</b> the models expect prices to ease — about "
+                    f"<b>{change:+.0f}%</b> from {t0:%b %Y} to {t1:%b %Y}."
+                )
+                lines.append(
+                    "• <b>Suggested response:</b> if prices are falling, avoid overstocking and buy "
+                    "closer to when you need it; sellers should watch for thinner margins."
+                )
+            else:
+                lines.append(
+                    f"• <b>What this means ahead:</b> the models expect prices to stay broadly flat "
+                    f"({change:+.0f}%) from {t0:%b %Y} to {t1:%b %Y} — normal stocking is reasonable."
+                )
         fact(lines)
 
 
