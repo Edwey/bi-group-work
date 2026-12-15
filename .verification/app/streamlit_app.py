@@ -53,6 +53,53 @@ def display_table(frame, key, label="Download CSV"):
     st.download_button(label, frame.to_csv(index=False).encode("utf-8"), f"{key}.csv", "text/csv", key=key)
 
 
+PLAIN = {
+    "overview": (
+        "<b>In plain words:</b> this page is your home screen. It shows the <b>latest food prices</b> "
+        "we have for every market and food, and how much data we collected overall. "
+        "Prices are in <b>GH₵ per kilogram (GHS/kg)</b> — Ghana cedis for every kilo — so a price is "
+        "fair to compare even if one seller uses a 50kg bag and another sells singles."
+    ),
+    "trends": (
+        "<b>In plain words:</b> this page shows <b>how prices moved over time</b>. "
+        "Switch the measure to see <b>MoM (month-on-month = vs last month)</b> or "
+        "<b>YoY (year-on-year = vs the same month last year)</b> as a percentage. "
+        "A spike means prices jumped that month; a flat line means they barely moved."
+    ),
+    "market": (
+        "<b>In plain words:</b> this page answers <b>“where is it cheapest?”</b> Pick a food and a month, "
+        "and the bars show the price per kilo in each market. A longer bar = more expensive there. "
+        "Useful for deciding where to buy or sell."
+    ),
+    "forecast": (
+        "<b>In plain words:</b> this page shows what our models <b>predicted prices would do</b> "
+        "1–3 months ahead, tested on a full year of data they never saw. "
+        "<b>MAE (mean absolute error)</b> = the average miss in cedis per kilo — lower is better. "
+        "The simple “repeat last month's price” model won, which is an honest finding."
+    ),
+    "alerts": (
+        "<b>In plain words:</b> this page lists <b>unusual price moves the system flagged automatically</b>. "
+        "The <b>z-score</b> measures how strange a change is compared to that market's own recent history — "
+        "the bigger it is, the stranger the move. A flag means “worth a look”, not “something bad will happen”."
+    ),
+    "inflation": (
+        "<b>In plain words:</b> this page compares our food-price index against <b>official inflation "
+        "numbers from the government (GSS)</b>. If market prices moved first, they would “lead” inflation. "
+        "The link is weaker than expected — itself an honest finding about wholesale vs consumer prices."
+    ),
+}
+
+
+def plain_intro(key):
+    """Show a plain-language intro box when Simple mode is on."""
+    if st.session_state.get("simple_mode", True):
+        st.markdown(
+            "<div style='background:#E8F4FD;border-left:4px solid #2196F3;padding:10px 14px;"
+            "border-radius:6px;margin-bottom:14px;font-size:0.95em;'>" + PLAIN[key] + "</div>",
+            unsafe_allow_html=True,
+        )
+
+
 def range_filter(min_date, max_date):
     dates = st.sidebar.date_input("Date range", (min_date, max_date), min_value=min_date, max_value=max_date)
     if len(dates) != 2:
@@ -70,6 +117,7 @@ def scope(frame, markets, commodities, dates):
 
 
 def overview(rows, alerts, quality, price_index):
+    plain_intro("overview")
     observed = rows.loc[rows["value_status"].eq("observed")]
     a, b, c, d = st.columns(4)
     a.metric("Markets reporting", observed["market"].nunique())
@@ -109,6 +157,7 @@ def overview(rows, alerts, quality, price_index):
 
 
 def trends(rows):
+    plain_intro("trends")
     st.subheader("Historical price trends")
     indicator = st.radio("Measure", ("Price (GHS/kg)", "Month-on-month change (%)", "Year-on-year change (%)"),
                          horizontal=True)
@@ -133,6 +182,7 @@ def trends(rows):
 
 
 def market_comparison(rows):
+    plain_intro("market")
     st.subheader("Compare market prices")
     available = rows.loc[rows["value_status"].eq("observed")]
     if available.empty:
@@ -150,6 +200,7 @@ def market_comparison(rows):
 
 
 def forecast(rows, runs, predictions, metrics):
+    plain_intro("forecast")
     st.subheader("Historical price forecasts")
     st.caption("Projections start after each series' last observation. Accuracy comes from the separate held-out test.")
     eligible = runs.loc[runs["phase"].eq("historical_forecast") & runs["series_id"].isin(rows["series_id"])]
@@ -193,6 +244,7 @@ def forecast(rows, runs, predictions, metrics):
 
 
 def alerts_page(alerts):
+    plain_intro("alerts")
     st.subheader("Historical alerts")
     methods = st.multiselect("Alert methods", ["rolling_z_score", "isolation_forest"],
                              default=["rolling_z_score", "isolation_forest"])
@@ -219,6 +271,7 @@ def alerts_page(alerts):
 
 
 def inflation_page(inflation, correlations, dates):
+    plain_intro("inflation")
     st.subheader("Food prices and inflation")
     st.caption("The fixed basket uses rice and yam from four markets. Base year 2008 = 100.")
     measure = st.radio("Change period", ("Year-on-year", "Month-on-month"), horizontal=True)
@@ -410,6 +463,7 @@ def main():
     st.caption(f"Historical prototype · Last observed prices {latest:%B %Y} · Ghanaian wholesale markets")
     st.sidebar.header("Explore")
     page = st.sidebar.radio("Page", PAGES)
+    st.session_state["simple_mode"] = st.sidebar.toggle("Simple explanations", value=True)
     dates = range_filter(first, latest)
     if page == "Inflation Link":
         inflation_page(tables["inflation_comparison"], tables["inflation_correlations"], dates)
